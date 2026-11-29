@@ -17,8 +17,9 @@ Record whether the fresh brief supplied the goal, source paths, scope, and check
 
 - `Explorer` is useful only when the main agent explicitly needs a large-codebase file map. Measure whether it found the right primary files and reduced parent search.
 - `Executor` is useful when scope and checks are clear. Measure accepted output, rework, and time saved through independent ownership.
+- `Tester` should answer the open acceptance question with observable evidence. Check what its cases establish beyond Executor self-testing.
 - `Reviewer` should find material issues or confirm a meaningful risk was checked. A report with no findings is not automatically wasted work. Check a saved Markdown report when one was requested or useful.
-- `ExpertAdvisor` should contribute an independently grounded plan or complete the assigned modeling or automation. Check the actual model and result before calling it stronger-model work.
+- `ExpertAdvisor` should contribute an independently grounded plan or complete the assigned modeling or automation. For verification, inspect the evidence supporting its conclusion. When evaluating a lightweight parent, compare total main and child usage, rework, and acceptance outcomes on comparable tasks. Check the actual model and result before calling it stronger-model work.
 
 Compare coordination cost, child usage, wall-clock effect, missed context, and final result. A fixed role's TOML model or effort takes precedence over spawn values; do not count a passed override request as an A/B trial without trace evidence.
 

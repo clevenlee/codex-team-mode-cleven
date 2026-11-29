@@ -1,50 +1,63 @@
 <p align="center">
-  <img src="./assets/readme/agent-map.webp" width="100%" alt="Team Mode：主 Agent 协调探索、执行与复审三条常规路径。">
+  <img src="./assets/readme/agent-map.webp" width="100%" alt="The main agent coordinates exploration, implementation, and review.">
 </p>
 
-# Team Mode 小队模式
+# Team Mode
 
-Team Mode 是 Codex Skill。主 Agent 负责拆解、未决判断和最终验收；子 Agent 只接手职责明确、确实值得委派的部分。简单任务可以不派任何子 Agent。
+[简体中文](./README.zh-CN.md)
 
-## 角色
+Team Mode is a Codex skill for delegating work to focused subagents. The main agent breaks down the task, resolves open decisions, and accepts the result. It can handle simple tasks directly.
 
-| 角色 | 默认配置 | 何时使用 |
+## Roles
+
+| Role | Default configuration | When to use it |
 | --- | --- | --- |
-| Explorer | GPT-6 Luna Medium、Fast | 主 Agent 明确需要探索大量代码，先定位主要文件、入口和调用关系。 |
-| Executor | GPT-6 Luna Extra High | 目标和文件归属清楚时，围绕预期结果完成实现。 |
-| Reviewer | GPT-6.1 Sol High | 从全新上下文独立检查稳定产物；需要留档时保存 Markdown 审查报告。 |
-| ExpertAdvisor | 模型按次选择 | 为复杂决策制定方案，或在主 Agent 难以胜任时执行建模与复杂计算机自动化；也可处理反复未解决的问题。 |
+| Explorer | GPT-6 Luna Medium, Fast | Locate primary files, entry points, and call relationships in a large codebase. |
+| Executor | GPT-6.1 Terra Extra High | Implement a bounded change and self-test it. Run relevant checks, fix failures, and rerun in the same context. |
+| Tester | GPT-6 Luna Medium | Independently verify a specific behavior that still needs acceptance testing after Executor self-testing. |
+| Reviewer | GPT-6.1 Sol High | Independently review stable work and save a Markdown report when a lasting record helps. |
+| ExpertAdvisor | Selected per task | Plan interdependent changes, verify uncertain conclusions against evidence, or handle difficult modeling, automation, and persistent issues. |
 
-Explorer 默认请求 Fast；其他角色沿用主 Agent 的速度档。GPT-6 Fast 可用时，额度消耗为 Standard 的 2.5 倍，实际生效档位以子 Agent 运行记录为准。
+Explorer requests Fast by default. Other roles inherit the parent’s service tier. Where available, GPT-6 Fast consumes 2.5 times the Standard credits. Check the child’s runtime record for the effective tier.
 
-Skill 内置 [Explore](./skills/team-mode/references/explore.md) 与 [Simplify](./skills/team-mode/references/simplify.md)：前者定位大型代码库中的相关实现，后者按请求或在提交前检查改动的复杂度。子 Agent 数量由独立问题或审查视角决定；主 Agent 处理发现并完成验收。
+Use [Explore](./skills/team-mode/references/explore.md) for substantial codebase discovery and [Simplify](./skills/team-mode/references/simplify.md) for requested or pre-commit complexity review. The main agent chooses how many independent questions merit delegation and handles the findings.
 
-主 Agent 负责拆解用户任务，决定每个子 Agent 的具体问题或交付结果，以及各部分如何衔接。派发时只交代该部分所需的背景、范围和约束；文件位置、故障现象和过往尝试只是线索。子 Agent 在分配的范围内自行选择做法，不重新拆解整个任务。默认以 `fork_turns="none"` 派发；只有 Executor 确实依赖最近对话中的决定时才继承少量相关回合。ExpertAdvisor 不固定模型，由主 Agent 按次选择。子 Agent 提示词与 Skill 调度指令统一使用英语。
+Executor self-testing and independent Tester acceptance can both use browser end-to-end (E2E) tests, UI automation, frontend integration tests, API tests, and backend integration tests. Choose the checks that exercise the affected behavior.
 
-## 调度边界
+## Recommended models for daily development
 
-- Explorer 只做大型代码库的文件定位。少量文件查找和普通资料调研由主 Agent 直接处理。
-- Executor 只修改分配给自己的目标；并行任务之间不共享写入所有权。
-- Reviewer 可以追查与目标相关的重要证据，不预设必须找到某个问题；需要留档时写 Markdown 报告，保持被审查的产物原样。
-- 子 Agent 不继续派发 Agent。主 Agent 检查证据、改动和验收结果后才接受交付。
+| Role | Starting model and effort | When to raise the effort |
+| --- | --- | --- |
+| Main agent | `gpt-6.2-sol` · `medium` | Use `high` on the same model when several workstreams change a shared contract and the parent must repeatedly reconcile their decisions through final acceptance. |
+| ExpertAdvisor (on demand) | `gpt-6.2-astra` · `high` | Use `xhigh` on the same model when a hard-to-reverse decision hinges on interacting constraints, or when the available evidence still supports competing conclusions after a first analysis. |
 
-当前 Codex 有内置的通用 `default` Agent。本仓库另提供**可选**的 [`default.toml`](./agents/default.toml) 哨兵：GPT-6 Luna Low，安装后会覆盖内置 `default`，拒绝漏传角色的派发。Team Mode 不依赖它。个人哨兵会影响其他 Codex 任务，因此默认安装只复制四个工作角色；需要严格拦截时再单独安装。已有哨兵可移到 `~/.codex/agents-disabled/` 可恢复地停用。
+Select the main model and effort in the Codex session. A single hard question, such as which version to deploy first during a rolling upgrade, is a good reason to call the expert while keeping the main agent at `medium`. Pass the expert’s `model` and `reasoning_effort` at dispatch. If a compatibility result is missing, run the relevant test before spending more effort interpreting the results.
 
-## 安装
+## Dispatch
+
+- Handle small lookups and general research in the main thread. Give each Executor clear write ownership and ask it to report checks, outcomes, and gaps.
+- Dispatch a Tester only when the main agent can name the behavior that still needs independent verification. Supply the requirement, public entry point, environment, and existing coverage. The Tester chooses cases and returns expected and observed behavior, evidence, and reproduction steps for failures. The main agent routes defects back to the original Executor.
+- Give a Reviewer the intended behavior and the result to inspect. It can follow relevant evidence and save findings while leaving the work under review unchanged.
+- Start children with `fork_turns="none"` by default. Only an Executor that depends on earlier decisions may inherit relevant turns. Choose the ExpertAdvisor model per task. Role prompts and skill dispatch instructions use English.
+- Children work within their assignments. The main agent coordinates ownership and checks the evidence before final acceptance.
+
+## Installation
 
 ```bash
 npx skills add oil-oil/codex-team-mode
 ```
 
-Skill 和角色配置分开安装。将 [`agents/`](./agents) 中的 `Explorer.toml`、`Executor.toml`、`Reviewer.toml`、`ExpertAdvisor.toml` 复制到 `~/.codex/agents/`；只给一个项目使用时，复制到该项目的 `.codex/agents/`。角色未立即出现时，新建 Codex 任务或重启。详见[角色配置说明](./skills/team-mode/references/custom-agents.md)。
+Install the profiles separately. Copy `Explorer.toml`, `Executor.toml`, `Tester.toml`, `Reviewer.toml`, and `ExpertAdvisor.toml` from [agents](./agents) into `~/.codex/agents/` for personal use or the project’s `.codex/agents/` directory for one project. Open a new Codex task or restart if the roles do not appear.
+
+The optional [default.toml](./agents/default.toml) sentinel uses GPT-6 Luna Low and overrides Codex’s built-in default agent to reject dispatches that omit a role. Install it separately if you want this behavior. A personal sentinel affects other tasks too. Move it to `~/.codex/agents-disabled/` to disable it. See the [profile setup guide](./skills/team-mode/references/custom-agents.md).
 
 ```text
-使用 $team-mode 完成任务。只派发有明确收益的子 Agent，主 Agent 负责最终验收。
+Use $team-mode for this task. Delegate only where it helps and keep final acceptance in the main thread.
 ```
 
-## 诊断
+## Diagnostics
 
-`current_model.py` 按需从本地任务日志读取主 Agent 实际模型；`usage_by_model.py` 统计本地保留会话的模型和用量。日志可能不完整，费用按注明日期的 Standard 费率估算，不能当作账单。
+Read the main agent’s actual model from local task logs or summarize usage across retained sessions. Logs may be incomplete. Cost estimates use dated Standard rates.
 
 ```bash
 python3 skills/team-mode/scripts/current_model.py
@@ -52,8 +65,8 @@ python3 skills/team-mode/scripts/usage_by_model.py --days 7 --by-agent --json
 python3 -m unittest discover -s tests
 ```
 
-现行 Codex 的自定义角色 TOML 中固定的模型与思考档会优先于派发时传入的值，因此按次选模使用不固定模型的 ExpertAdvisor；参见[官方子 Agent 文档](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents)。
+A custom profile’s fixed model and reasoning effort take precedence over dispatch-time values. ExpertAdvisor leaves both open for selection per task. See the [Codex subagent documentation](https://learn.chatgpt.com/docs/agent-configuration/subagents#custom-agents).
 
 <p align="center">
-  <a href="https://github.com/oil-oil/beautify-github-readme"><img src="./assets/readme/made-with-beautify.svg" width="300" alt="README 使用 beautify-github-readme 制作"></a>
+  <a href="https://github.com/oil-oil/beautify-github-readme"><img src="./assets/readme/made-with-beautify.svg" width="300" alt="README made with beautify-github-readme"></a>
 </p>

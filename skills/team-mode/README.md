@@ -1,14 +1,16 @@
 # Team Mode 小队模式
 
-主 Agent 按任务价值协调四个工作角色：Explorer 定位大型代码库的主要文件，Executor 完成有边界的实现，Reviewer 独立复审并可按需留存 Markdown 报告，ExpertAdvisor 处理复杂决策、建模、复杂计算机自动化或反复未解决的问题。简单任务可以不派子 Agent。
+主 Agent 按任务价值协调五个工作角色：Explorer 定位大型代码库的主要文件，Executor 完成实现并自测，Tester 仅在自测后仍有行为需要独立验收时派发，Reviewer 独立复审并可按需留存 Markdown 报告，ExpertAdvisor 为涉及依赖或取舍的改动制定计划，根据证据验证复杂结论，也可处理建模、复杂计算机自动化或反复未解决的问题。简单任务可以不派子 Agent。
+
+Executor 自测和 Tester 独立验收均可按目标行为选用浏览器端到端测试（E2E）、UI 自动化测试、前端集成测试、API 测试和后端集成测试。
 
 主 Agent 负责拆解任务并分配具体问题或交付结果；文件提示和故障猜测只是线索，子 Agent 在分配的范围内自行选择做法。
 
-四个角色模板位于仓库 [`agents/`](../../agents/)；`default.toml` 是可选的 GPT-6 Luna Low 派发哨兵，不是 Team Mode 的必要条件。安装和模型优先级见[角色配置说明](references/custom-agents.md)。
+五个角色模板位于仓库 [`agents/`](../../agents/)；`default.toml` 是可选的 GPT-6 Luna Low 派发哨兵，不是 Team Mode 的必要条件。安装和模型优先级见[角色配置说明](references/custom-agents.md)。
 
 [Explore](references/explore.md) 按需定位大型代码库中的相关文件和关系；[Simplify](references/simplify.md) 按请求或在提交前检查改动的复杂度并安排复核。两条路径都按独立任务决定子 Agent 数量，主 Agent 负责整合与验收。
 
-提示词统一使用英语。派发默认不继承主对话；Reviewer 和 ExpertAdvisor 必须从空历史上下文开始，Executor 只有确实依赖最近对话中的决定时才继承少量回合。ExpertAdvisor 不固定模型，主 Agent 选择可用的更强模型并核查其方案或执行结果。
+提示词统一使用英语。派发默认不继承主对话；Tester、Reviewer 和 ExpertAdvisor 必须从空历史上下文开始，Executor 只有确实依赖最近对话中的决定时才继承少量回合。ExpertAdvisor 不固定模型，主 Agent 选择可用的更强模型并核查其方案或执行结果。
 
 本地诊断可按需运行 `python3 scripts/current_model.py` 和 `python3 scripts/usage_by_model.py --days 7 --by-agent --json`。完整用法见[项目说明](../../README.md)。
 

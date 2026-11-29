@@ -4,6 +4,8 @@
 
 # Team Mode 小队模式
 
+[English](./README.md)
+
 Team Mode 是 Codex Skill。主 Agent 负责拆解、未决判断和最终验收；子 Agent 只接手职责明确、确实值得委派的部分。简单任务可以不派任何子 Agent。
 
 ## 角色
@@ -11,9 +13,10 @@ Team Mode 是 Codex Skill。主 Agent 负责拆解、未决判断和最终验收
 | 角色 | 默认配置 | 何时使用 |
 | --- | --- | --- |
 | Explorer | GPT-6 Luna Medium、Fast | 主 Agent 明确需要探索大量代码，先定位主要文件、入口和调用关系。 |
-| Executor | GPT-6 Luna Extra High | 目标和文件归属清楚时，围绕预期结果完成实现。 |
+| Executor | GPT-6.1 Terra Extra High | 在同一上下文内完成实现、自测、修复和复测。 |
+| Tester | GPT-6 Luna Medium | 仅当 Executor 自测后仍有具体行为需要独立验收时派发。 |
 | Reviewer | GPT-6.1 Sol High | 从全新上下文独立检查稳定产物；需要留档时保存 Markdown 审查报告。 |
-| ExpertAdvisor | 模型按次选择 | 为复杂决策制定方案，或在主 Agent 难以胜任时执行建模与复杂计算机自动化；也可处理反复未解决的问题。 |
+| ExpertAdvisor | 模型按次选择 | 规划有依赖的改动，根据证据验证复杂结论，或处理困难的建模、自动化和反复未解决的问题。 |
 
 Explorer 默认请求 Fast；其他角色沿用主 Agent 的速度档。GPT-6 Fast 可用时，额度消耗为 Standard 的 2.5 倍，实际生效档位以子 Agent 运行记录为准。
 
@@ -21,14 +24,26 @@ Skill 内置 [Explore](./skills/team-mode/references/explore.md) 与 [Simplify](
 
 主 Agent 负责拆解用户任务，决定每个子 Agent 的具体问题或交付结果，以及各部分如何衔接。派发时只交代该部分所需的背景、范围和约束；文件位置、故障现象和过往尝试只是线索。子 Agent 在分配的范围内自行选择做法，不重新拆解整个任务。默认以 `fork_turns="none"` 派发；只有 Executor 确实依赖最近对话中的决定时才继承少量相关回合。ExpertAdvisor 不固定模型，由主 Agent 按次选择。子 Agent 提示词与 Skill 调度指令统一使用英语。
 
+Executor 自测和 Tester 独立验收均可按目标行为选用浏览器端到端测试（E2E）、UI 自动化测试、前端集成测试、API 测试和后端集成测试。
+
+## 日常开发推荐组合
+
+| 角色 | 建议起点 | 何时提高推理档位 |
+| --- | --- | --- |
+| 主智能体 | `gpt-6.2-sol` · `medium` | 当多个子任务同时修改同一份接口契约，主智能体需要持续协调各方决策直至最终验收时，将同一模型升到 `high`。 |
+| ExpertAdvisor（按需派发） | `gpt-6.2-astra` · `high` | 当难以回滚的决定受多项约束相互影响，或首轮分析后已有证据仍支持相互冲突的结论时，将同一模型升到 `xhigh`。 |
+
+在 Codex 主会话中选择主模型和推理档位。遇到单个难题，例如滚动升级时应该先发布哪个版本，可以让主智能体保持 `medium`，将这个问题交给专家。派发时显式传入专家的 `model` 和 `reasoning_effort`。如果缺少某个版本组合的兼容性结果，先补测，再判断是否需要提高推理档位。
+
 ## 调度边界
 
 - Explorer 只做大型代码库的文件定位。少量文件查找和普通资料调研由主 Agent 直接处理。
 - Executor 只修改分配给自己的目标；并行任务之间不共享写入所有权。
+- Tester 从空历史开始，根据需求、公开入口、环境和已有覆盖自行设计用例，报告预期、实测、证据及失败复现步骤。主 Agent 将缺陷交回原 Executor 修复，并负责最终验收。
 - Reviewer 可以追查与目标相关的重要证据，不预设必须找到某个问题；需要留档时写 Markdown 报告，保持被审查的产物原样。
 - 子 Agent 不继续派发 Agent。主 Agent 检查证据、改动和验收结果后才接受交付。
 
-当前 Codex 有内置的通用 `default` Agent。本仓库另提供**可选**的 [`default.toml`](./agents/default.toml) 哨兵：GPT-6 Luna Low，安装后会覆盖内置 `default`，拒绝漏传角色的派发。Team Mode 不依赖它。个人哨兵会影响其他 Codex 任务，因此默认安装只复制四个工作角色；需要严格拦截时再单独安装。已有哨兵可移到 `~/.codex/agents-disabled/` 可恢复地停用。
+当前 Codex 有内置的通用 `default` Agent。本仓库另提供**可选**的 [`default.toml`](./agents/default.toml) 哨兵：GPT-6 Luna Low，安装后会覆盖内置 `default`，拒绝漏传角色的派发。Team Mode 不依赖它。个人哨兵会影响其他 Codex 任务，因此默认安装只复制五个工作角色；需要严格拦截时再单独安装。已有哨兵可移到 `~/.codex/agents-disabled/` 可恢复地停用。
 
 ## 安装
 
@@ -36,7 +51,7 @@ Skill 内置 [Explore](./skills/team-mode/references/explore.md) 与 [Simplify](
 npx skills add oil-oil/codex-team-mode
 ```
 
-Skill 和角色配置分开安装。将 [`agents/`](./agents) 中的 `Explorer.toml`、`Executor.toml`、`Reviewer.toml`、`ExpertAdvisor.toml` 复制到 `~/.codex/agents/`；只给一个项目使用时，复制到该项目的 `.codex/agents/`。角色未立即出现时，新建 Codex 任务或重启。详见[角色配置说明](./skills/team-mode/references/custom-agents.md)。
+Skill 和角色配置分开安装。将 [`agents/`](./agents) 中的 `Explorer.toml`、`Executor.toml`、`Tester.toml`、`Reviewer.toml`、`ExpertAdvisor.toml` 复制到 `~/.codex/agents/`；只给一个项目使用时，复制到该项目的 `.codex/agents/`。角色未立即出现时，新建 Codex 任务或重启。详见[角色配置说明](./skills/team-mode/references/custom-agents.md)。
 
 ```text
 使用 $team-mode 完成任务。只派发有明确收益的子 Agent，主 Agent 负责最终验收。
