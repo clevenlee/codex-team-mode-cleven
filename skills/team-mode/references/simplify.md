@@ -6,7 +6,7 @@ Look for complexity that makes the result harder to understand or change: unnece
 
 Choose the number of fresh `Reviewer` agents by the number of independent review lenses:
 
-- One Reviewer is the default for a narrow diff or a single main concern. It can assess reuse, clarity, and efficiency together when those are all relevant.
+- Start with one Reviewer for a narrow diff or a single main concern. Include both simplification and final correctness and omission checks in its brief so one pass can cover the settled diff.
 - Use two or three Reviewers when a broader or riskier change has distinct lenses that can be reviewed independently. Examples include reuse of existing helpers, code structure and naming, and runtime or resource efficiency. Give each Reviewer the same resolved source scope, a different lens, and a concrete return format.
 - Add more only when additional independent subsystems or risk areas justify separate work. Do not duplicate general reviews or split work by file count alone.
 
@@ -14,4 +14,4 @@ Ask each Reviewer to identify concrete, behavior-preserving simplifications with
 
 The main agent selects findings and applies worthwhile changes or assigns an `Executor` with explicit write ownership. Preserve observable outputs, errors, side effects, ordering, trust-boundary validation, data-loss protection, security checks, and accessibility behavior. If equivalence is uncertain, skip the proposed simplification.
 
-After edits, run the validation required by the task and project, and report which checks actually ran and their results. If any reviewed file changes after the Simplify review, dispatch one fresh `Reviewer` to inspect the resulting diff for correctness and omissions. If the reviewed files do not change, the original Reviewer may also serve as the final reviewer only when its brief explicitly included correctness and omission checks. Otherwise, dispatch a fresh Reviewer for the final check.
+After edits, run the validation required by the task and project, and report which checks actually ran and their results. Compare the final scoped diff to the reviewed snapshot, including added, deleted, or renamed files. Reuse the review only if the entire diff is unchanged and the brief covered correctness and omissions. Otherwise, dispatch one fresh `Reviewer` for the final diff. If capacity is full, keep this independent check pending and follow the [thread-limit guidance](../SKILL.md#dispatch-and-thread-limits).

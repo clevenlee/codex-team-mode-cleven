@@ -9,12 +9,42 @@ SKILL = ROOT / "skills" / "team-mode"
 
 
 class TeamModeResourceTests(unittest.TestCase):
-    def test_acceptance_dispatch_contract(self) -> None:
+    def test_dispatch_decisions_cover_each_handoff(self) -> None:
         skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         routes = dict(re.findall(r"^- `(\w+)` — (.+)$", skill, re.MULTILINE))
-        self.assertIn("self-testing by default", routes["Executor"])
-        self.assertIn("dispatch only when", routes["Tester"])
-        self.assertIn("independent acceptance testing", routes["Tester"])
+        required = {
+            "Explorer": ('agent_type="Explorer"', "standalone discovery", "before assigning implementation", "call path", "known-file lookup"),
+            "Reviewer": ('agent_type="Reviewer"', "requests a review", "before accepting", "exact diff", "Tester"),
+            "Executor": ("before editing", "by default", "single assignment", "trivial edit", "self-testing"),
+            "Tester": ("before accepting", "main agent", "existing implementation", "independent acceptance gap"),
+            "ExpertAdvisor": ("before committing to a plan", "implementation order", "competing conclusions"),
+        }
+        for role, triggers in required.items():
+            for trigger in triggers:
+                with self.subTest(role=role, trigger=trigger):
+                    self.assertIn(trigger, routes[role])
+
+    def test_thread_limit_recovery_and_dispatch_contract(self) -> None:
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        dispatch = skill.split("## Dispatch and thread limits\n", 1)[1].split("\n## ", 1)[0]
+        for tool_or_argument in ("spawn_agent", "task_name", "agent_type", "message", "followup_task", "target"):
+            with self.subTest(tool_or_argument=tool_or_argument):
+                self.assertIn(f"`{tool_or_argument}`", dispatch)
+        for rule in ("returns a child identifier", "agent thread limit reached", "pending",
+                     "free slot", "only when capacity changes", "independent check still outstanding"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, dispatch)
+
+    def test_final_review_covers_the_final_diff(self) -> None:
+        simplify = (SKILL / "references/simplify.md").read_text(encoding="utf-8")
+        for condition in ("final scoped diff", "added, deleted, or renamed files", "entire diff is unchanged",
+                          "brief covered correctness and omissions", "fresh `Reviewer`"):
+            with self.subTest(condition=condition):
+                self.assertIn(condition, simplify)
+
+    def test_fork_uses_supported_values(self) -> None:
+        skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertEqual(set(re.findall(r'fork_turns=([^\s`]+)', skill)), {'"none"', '"all"'})
 
     def test_expert_dispatch_defaults(self) -> None:
         skill = (SKILL / "SKILL.md").read_text(encoding="utf-8")

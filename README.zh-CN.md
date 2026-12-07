@@ -12,17 +12,17 @@ Team Mode 是 Codex Skill。主 Agent 负责拆解、未决判断和最终验收
 
 | 角色 | 默认配置 | 何时使用 |
 | --- | --- | --- |
-| Explorer | GPT-6 Luna Medium、Fast | 主 Agent 明确需要探索大量代码，先定位主要文件、入口和调用关系。 |
+| Explorer | GPT-6 Luna Medium、Fast | 需要在大型代码库追踪未知入口或调用链时，派发大写的 `Explorer`；可以单独委派定位任务，也可用于确定后续实现范围。已知文件的小查询由主 Agent 处理。 |
 | Executor | GPT-6.1 Terra Extra High | 在同一上下文内完成实现、自测、修复和复测。 |
-| Tester | GPT-6 Luna Medium | 仅当 Executor 自测后仍有具体行为需要独立验收时派发。 |
-| Reviewer | GPT-6.1 Sol High | 从全新上下文独立检查稳定产物；需要留档时保存 Markdown 审查报告。 |
+| Tester | GPT-6 Luna Medium | 验收时根据已有证据判断是否需要独立验证，适用于任何实现来源。 |
+| Reviewer | GPT-6.1 Sol High | 收到审查请求时检查指定产物，或在验收有实质风险的稳定改动前独立复核。 |
 | ExpertAdvisor | 模型按次选择 | 规划有依赖的改动，根据证据验证复杂结论，或处理困难的建模、自动化和反复未解决的问题。 |
 
 Explorer 默认请求 Fast；其他角色沿用主 Agent 的速度档。GPT-6 Fast 可用时，额度消耗为 Standard 的 2.5 倍，实际生效档位以子 Agent 运行记录为准。
 
 Skill 内置 [Explore](./skills/team-mode/references/explore.md) 与 [Simplify](./skills/team-mode/references/simplify.md)：新任务开始时，Explore 按需帮助主 Agent 定位大型代码库；提交代码前，由新的 Reviewer 子 Agent 检查本次改动是否引入不必要的复杂度，主 Agent 处理发现的问题并决定是否提交。
 
-主 Agent 负责拆解用户任务，决定每个子 Agent 的具体问题或交付结果，以及各部分如何衔接。派发时只交代该部分所需的背景、范围和约束；文件位置、故障现象和过往尝试只是线索。子 Agent 在分配的范围内自行选择做法，不重新拆解整个任务。默认以 `fork_turns="none"` 派发；只有 Executor 确实依赖最近对话中的决定时才继承少量相关回合。ExpertAdvisor 不固定模型，由主 Agent 按次选择。子 Agent 提示词与 Skill 调度指令统一使用英语。
+主 Agent 负责拆解用户任务，决定每个子 Agent 的具体问题或交付结果，以及各部分如何衔接。派发时只交代该部分所需的背景、范围和约束；文件位置、故障现象和过往尝试只是线索。子 Agent 在分配的范围内自行选择做法，不重新拆解整个任务。默认以 `fork_turns="none"` 派发；仅当 Executor 确实需要完整对话时才使用 `fork_turns="all"`。ExpertAdvisor 不固定模型，由主 Agent 按次选择。子 Agent 提示词与 Skill 调度指令统一使用英语。
 
 Executor 自测和 Tester 独立验收均可按目标行为选用浏览器端到端测试（E2E）、UI 自动化测试、前端集成测试、API 测试和后端集成测试。
 
@@ -38,9 +38,10 @@ Executor 自测和 Tester 独立验收均可按目标行为选用浏览器端到
 ## 调度边界
 
 - Explorer 只做大型代码库的文件定位。少量文件查找和普通资料调研由主 Agent 直接处理。
-- Executor 只修改分配给自己的目标；并行任务之间不共享写入所有权。
-- Tester 从空历史开始，根据需求、公开入口、环境和已有覆盖自行设计用例，报告预期、实测、证据及失败复现步骤。主 Agent 将缺陷交回原 Executor 修复，并负责最终验收。
-- Reviewer 可以追查与目标相关的重要证据，不预设必须找到某个问题；需要留档时写 Markdown 报告，保持被审查的产物原样。
+- 动手前先判断能否交给 Executor。交付物、可写范围和验收方式明确时，即使只有一项实现也默认派发。交接成本超过改动本身的小任务由主 Agent 处理。
+- Tester 从空历史开始，根据需求、公开入口、环境和已有覆盖自行设计用例，报告预期、实测、证据及失败复现步骤。主 Agent 将缺陷交回实现负责人修复，并负责最终验收。
+- 给 Reviewer 明确的 diff 或产物和预期行为，由它报告问题位置、触发条件和影响。需要从真实运行中验证行为时按 Tester 规则派发。
+- 达到线程上限时，先收取在途结果，后续相关工作复用原子智能体；新派发等有空位后再试。
 - 子 Agent 不继续派发 Agent。主 Agent 检查证据、改动和验收结果后才接受交付。
 
 当前 Codex 有内置的通用 `default` Agent。本仓库另提供**可选**的 [`default.toml`](./agents/default.toml) 哨兵：GPT-6 Luna Low，安装后会覆盖内置 `default`，拒绝漏传角色的派发。Team Mode 不依赖它。个人哨兵会影响其他 Codex 任务，因此默认安装只复制五个工作角色；需要严格拦截时再单独安装。已有哨兵可移到 `~/.codex/agents-disabled/` 可恢复地停用。

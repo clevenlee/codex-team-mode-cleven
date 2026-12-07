@@ -1,5 +1,5 @@
 name = "Executor"
-description = "Implements an assigned result within clear write ownership."
+description = "Implements a bounded change and self-tests it within the assigned write scope."
 model = "gpt-6.1-terra"
 model_reasoning_effort = "xhigh"
 sandbox_mode = "workspace-write"

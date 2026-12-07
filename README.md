@@ -12,10 +12,10 @@ Team Mode is a Codex skill for delegating work to focused subagents. The main ag
 
 | Role | Default configuration | When to use it |
 | --- | --- | --- |
-| Explorer | GPT-6 Luna Medium, Fast | Locate primary files, entry points, and call relationships in a large codebase. |
+| Explorer | GPT-6 Luna Medium, Fast | Map an unknown entry point or call path in a large codebase, either as the requested result or to scope implementation. Handle a known-file lookup inline. |
 | Executor | GPT-6.1 Terra Extra High | Implement a bounded change and self-test it. Run relevant checks, fix failures, and rerun in the same context. |
-| Tester | GPT-6 Luna Medium | Independently verify a specific behavior that still needs acceptance testing after Executor self-testing. |
-| Reviewer | GPT-6.1 Sol High | Independently review stable work and save a Markdown report when a lasting record helps. |
+| Tester | GPT-6 Luna Medium | Independently verify a specific behavior that still needs acceptance testing at handoff, regardless of who implemented it. |
+| Reviewer | GPT-6.1 Sol High | Review a specified artifact on request, or examine a stable change with material risk before acceptance. |
 | ExpertAdvisor | Selected per task | Plan interdependent changes, verify uncertain conclusions against evidence, or handle difficult modeling, automation, and persistent issues. |
 
 Explorer requests Fast by default. Other roles inherit the parent’s service tier. Where available, GPT-6 Fast consumes 2.5 times the Standard credits. Check the child’s runtime record for the effective tier.
@@ -35,10 +35,11 @@ Select the main model and effort in the Codex session. A single hard question, s
 
 ## Dispatch
 
-- Handle small lookups and general research in the main thread. Give each Executor clear write ownership and ask it to report checks, outcomes, and gaps.
-- Dispatch a Tester only when the main agent can name the behavior that still needs independent verification. Supply the requirement, public entry point, environment, and existing coverage. The Tester chooses cases and returns expected and observed behavior, evidence, and reproduction steps for failures. The main agent routes defects back to the original Executor.
-- Give a Reviewer the intended behavior and the result to inspect. It can follow relevant evidence and save findings while leaving the work under review unchanged.
-- Start children with `fork_turns="none"` by default. Only an Executor that depends on earlier decisions may inherit relevant turns. Choose the ExpertAdvisor model per task. Role prompts and skill dispatch instructions use English.
+- Handle small lookups and general research in the main thread. Before editing, delegate even a single bounded change when its deliverable, write scope, and acceptance check are clear. Keep trivial edits inline.
+- Dispatch a Tester only when the main agent can name the behavior that still needs independent verification. Supply the requirement, public entry point, environment, and existing coverage. The Tester chooses cases and returns expected and observed behavior, evidence, and reproduction steps for failures. The main agent routes defects back to the implementation owner.
+- Give a Reviewer the intended behavior and the exact diff or artifact to inspect. It can follow relevant evidence and save findings while leaving the work under review unchanged.
+- Start children with `fork_turns="none"` by default. Only an Executor that needs the full conversation may use `fork_turns="all"`. Choose the ExpertAdvisor model per task. Role prompts and skill dispatch instructions use English.
+- At the thread limit, collect outstanding results and use a follow-up for related work. Retry a fresh dispatch when a slot becomes available.
 - Children work within their assignments. The main agent coordinates ownership and checks the evidence before final acceptance.
 
 ## Installation
